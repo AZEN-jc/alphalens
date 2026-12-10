@@ -40,18 +40,23 @@ AlphaLens v5.0 面向**金融科技毕业设计答辩**与**普通个人投资�
 
 ---
 
-## 3. 快速开始（3 种方式）
+## 3. 快速开始（4 种方式）
 
 ```bash
 # 方式一：零配置离线体验 —— 浏览器直接双击根目录 index.html
 #         （真正单文件内联，断网/孤立复制到任意目录皆可运行）
 
 # 方式二：刷新近 3 年前复权数据与 10 年不复权分红数据并重建单文件
-python fetch_holdings_dividend.py   # 抓取 36 标的持仓 / 3年 qfq 日线 / 10年不复权填权
-python build_v3.py                  # 内联 analytics.js + live.js + 数据，输出真单文件
+python3 fetch_holdings_dividend.py  # 抓取 36 标的持仓 / 3年 qfq 日线 / 10年不复权填权
+python3 build_v3.py                 # 内联 analytics.js + live.js + 数据，输出真单文件
 
-# 方式三：全量无头浏览器端到端验收（30 项硬核断言 + 孤立单文件测试）
+# 方式三：全量无头浏览器端到端验收（34 项硬核断言 + 真 390px + 孤立单文件测试）
 node verify_v3.mjs
+
+# 方式四：属性测试、Z3 SMT 形式化不变量证明与 A/B 性能基准
+node tests/pbt.mjs --seed=20261206
+uv run --with z3-solver python3 formal/verify_invariants.py
+node scripts/bench.mjs --runs=9
 ```
 
 ---
@@ -88,15 +93,18 @@ node verify_v3.mjs
 alphalens/
 ├── index.html                  # 真正单文件内联产物（离线直开 & GitHub Pages 入口）
 ├── index_alphalens_v3.html     # 前端源模板（含四舱布局、3D/2D 舞台与 v5.0 弹层）
-├── index_alphalens_v3_live.html# 构建产物镜像（与 index.html 字节一致）
-├── analytics.js                # 纯计算引擎（穿透/四维诊断/量化指标/智能优化/A-B 对比/3D 沙盘）
+├── analytics.js                # 纯计算引擎（WeakMap 预索引矩阵/穿透/优化/A-B 对比/3D 沙盘）
 ├── live.js                     # 腾讯财经 JSONP 实时行情（停盘容错 + 6s 自动降级）
 ├── universe.py                 # 36 标的池与 5 套经典对照组合定义
 ├── fetch_holdings_dividend.py  # AKShare 离线数据采集与归一化清洗管道
 ├── analysis_data.json          # 内置离线快照数据（构建时内联注入）
-├── build_v3.py                 # 单文件内联构建器（含 node --check 语法门禁）
-├── verify_v3.mjs               # 无头 Chrome 30 项端到端自动化验收脚本
+├── build_v3.py                 # 单文件内联构建器（含零外链资源与 node --check 门禁）
+├── verify_v3.mjs               # 单会话无头 Chrome 34 项端到端与静态契约验收脚本（真 390px）
+├── verify_v3_result.json       # 最近一次 verify_v3.mjs 浏览器探针输出
+├── scripts/bench.mjs           # 交替 A/B 性能基准脚本（含冷/热索引与校验和一致性）
+├── tests/pbt.mjs               # 零依赖可复现属性测试套件（12 项性质 + 最小反例收缩）
+├── formal/verify_invariants.py # Z3 SMT 形式化验证脚本（6 个基线反例 + 10 项不变量证明）
+├── requirements.txt            # Python 数据采集依赖清单
 ├── LICENSE                     # MIT 开源协议
-├── README.md                   # 项目文档（v5.0 毕业设计完整版）
-└── archive/v2/                 # v2 历史版本归档
+└── README.md                   # 项目文档（v5.0 毕业设计完整版）
 ```

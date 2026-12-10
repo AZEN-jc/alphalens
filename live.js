@@ -1,15 +1,5 @@
-/* AlphaLens v3.1 realtime feed — Tencent qt.gtimg.cn, script-tag JSONP (works on file://).
- * Tencent answers without Referer (Sina returns 403 without one), so it is the
- * only source that survives a double-clicked local page. GBK charset is required
- * for Chinese names. On any failure the caller keeps the injected snapshot and
- * must show an explicit SNAPSHOT badge — never invent live values.
- *
- * v3.1 fixes:
- *  - Success condition: valid JSONP response with >= 1 parsed numeric quote counts as OK
- *    even when prices are unchanged (market close / weekends / holidays), avoiding false
- *    failure counts and unnecessary 30s backoff.
- *  - Fix Shenzhen 159xxx ETF prefix mapping (0/1/2/3 -> sz).
- *  - Expose exact parsed count & total count for header badge (e.g. LIVE 34/36).
+/* AlphaLens v5.0 realtime feed — Tencent qt.gtimg.cn JSONP (works on file:// without Referer;
+ * Sina returns 403). GBK charset is required for Chinese names. Failures stay on SNAPSHOT.
  */
 (function (global) {
   'use strict';

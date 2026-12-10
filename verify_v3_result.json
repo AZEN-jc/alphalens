@@ -24,20 +24,10 @@
       ],
       "avgCorr1y": 0.28444159803768476,
       "sample1y": 250,
-      "dateRange1y": [
-        "2025-11-12",
-        "2026-11-23"
-      ],
-      "mdd1y": -0.08456973828222544,
-      "vol1y": 0.11900637674752591,
+      "mdd1y": -0.08456973828222525,
       "avgCorr3y": 0.5739601163481697,
       "sample3y": 726,
-      "dateRange3y": [
-        "2023-11-23",
-        "2026-11-23"
-      ],
       "mdd3y": -0.10371056391107641,
-      "vol3y": 0.15043394877632432,
       "risk1y": {
         "concentration": {
           "level": "LOW",
@@ -92,20 +82,10 @@
       "overlapCodes": [],
       "avgCorr1y": 0.5060597186812594,
       "sample1y": 250,
-      "dateRange1y": [
-        "2025-11-12",
-        "2026-11-23"
-      ],
-      "mdd1y": -0.13385625249855987,
-      "vol1y": 0.16471724225202244,
+      "mdd1y": -0.1338562524985597,
       "avgCorr3y": 0.5366109124590405,
       "sample3y": 716,
-      "dateRange3y": [
-        "2023-11-23",
-        "2026-11-23"
-      ],
       "mdd3y": -0.13969445235113578,
-      "vol3y": 0.16542460514121196,
       "risk1y": {
         "concentration": {
           "level": "HIGH",
@@ -160,20 +140,10 @@
       "overlapCodes": [],
       "avgCorr1y": 0.13946695151357516,
       "sample1y": 250,
-      "dateRange1y": [
-        "2025-11-12",
-        "2026-11-23"
-      ],
-      "mdd1y": -0.21235049297176345,
-      "vol1y": 0.1793847535452942,
+      "mdd1y": -0.21235049297176356,
       "avgCorr3y": 0.17994731940381822,
       "sample3y": 726,
-      "dateRange3y": [
-        "2023-11-23",
-        "2026-11-23"
-      ],
-      "mdd3y": -0.24122958400549585,
-      "vol3y": 0.17420321063853295,
+      "mdd3y": -0.24122958400549593,
       "risk1y": {
         "concentration": {
           "level": "HIGH",
@@ -239,20 +209,10 @@
       ],
       "avgCorr1y": 0.8435517802877613,
       "sample1y": 250,
-      "dateRange1y": [
-        "2025-11-12",
-        "2026-11-23"
-      ],
       "mdd1y": -0.15621633179084596,
-      "vol1y": 0.24446434528298686,
       "avgCorr3y": 0.8474603268959561,
       "sample3y": 726,
-      "dateRange3y": [
-        "2023-11-23",
-        "2026-11-23"
-      ],
       "mdd3y": -0.24490532472947837,
-      "vol3y": 0.24261203012586063,
       "risk1y": {
         "concentration": {
           "level": "MEDIUM",
@@ -307,20 +267,10 @@
       "overlapCodes": [],
       "avgCorr1y": 0.2364536867727914,
       "sample1y": 250,
-      "dateRange1y": [
-        "2025-11-12",
-        "2026-11-23"
-      ],
       "mdd1y": -0.11947112619588637,
-      "vol1y": 0.17181034322209268,
       "avgCorr3y": 0.1609215907382592,
       "sample3y": 726,
-      "dateRange3y": [
-        "2023-11-23",
-        "2026-11-23"
-      ],
       "mdd3y": -0.1405761571495027,
-      "vol3y": 0.14734084859955668,
       "risk1y": {
         "concentration": {
           "level": "HIGH",
@@ -379,7 +329,7 @@
   "exposureRows": 15,
   "hasV3Api": true,
   "md": {
-    "len": 1965,
+    "len": 1964,
     "total": true,
     "mdd": true,
     "risk4": true,
@@ -414,7 +364,6 @@
     "drillTabs": 3,
     "drillItems": 10,
     "drillHasYuan": true,
-    "aiLines": 3,
     "stage3dOk": true,
     "surf3dOk": true,
     "zeroVoidEqualHeight": true,
@@ -422,7 +371,6 @@
   },
   "brand": true,
   "exportBtns": 6,
-  "divViewOn": true,
   "divRows": 15,
   "divBadges": 15,
   "fillSampleFmt": true,

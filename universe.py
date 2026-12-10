@@ -1,12 +1,4 @@
-"""AlphaLens v3.1 — curated 36-instrument universe (21 ETF + 15 high-dividend A-shares).
-
-Design goals:
-  * Module A (portfolio penetration): A-share & cross-market QDII/tech ETFs with real top-10 holdings.
-  * Module B (dividend truth): A-shares with real cash dividend history.
-  * 5 preset portfolios for one-click cross-market demonstration.
-
-No market data here — this is a static catalog only.
-"""
+"""AlphaLens v5.0 static catalog: 21 ETFs + 15 high-dividend A-shares + 5 preset portfolios."""
 NEW_TECH_QDII_ETFS = [
     {"code": "513100", "name": "纳指ETF",       "category": "美股QDII", "market": "sh"},
     {"code": "513500", "name": "标普500ETF",    "category": "美股QDII", "market": "sh"},

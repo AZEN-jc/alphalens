@@ -1045,38 +1045,7 @@ footer{border-top:1px solid var(--line);margin-top:14px;padding:12px 16px 26px;f
         <button type="button" class="key-btn primary" id="method-close-btn">关闭</button>
       </div>
     </div>
-    <div class="method-grid">
-      <div class="method-card">
-        <h4>1. 底层持仓穿透与代码归一化</h4>
-        <div class="formula-box">E_s = Σ (W_fund × w_{fund,s}) ｜ 美港股代码别名统一映射</div>
-        <p>将每只 ETF 公开季报前十大重仓占比乘以该基金在组合中的资金权重，按底层股票汇总。对纳指/标普/港股 QDII 跨交易所代码（如 NVDA/AAPL/00700）执行规范化合并，商品 ETF（如黄金 ETF）保留为独立非股票大类。</p>
-      </div>
-      <div class="method-card">
-        <h4>2. 集中度 HHI 与有效独立持仓数 N_eff</h4>
-        <div class="formula-box">HHI = Σ (w_i / Σw)^2 ｜ N_eff = 1 / HHI</div>
-        <p>赫芬达尔-赫希曼指数（HHI）衡量穿透后底层权重的真实集中程度；其倒数 N_eff 表示组合等价于多少只等权独立标的。N_eff 越低，说明看似买了多只基金，实际风险仍高度押注少数股票。</p>
-      </div>
-      <div class="method-card">
-        <h4>3. 风险收益指标（CAGR / Sharpe / Calmar）</h4>
-        <div class="formula-box">CAGR = (NAV_T/NAV_0)^(252/(T-1)) - 1 ｜ Sharpe = (CAGR - 2%) / σ_ann ｜ Calmar = CAGR / |MDD|</div>
-        <p>全部日线回测严格使用统一近 3 年前复权（qfq）共同交易日对齐序列；年化波动率按日收益率样本标准差乘以 √252；无风险利率默认 2.0%，基准对照采用沪深300ETF（510300）。</p>
-      </div>
-      <div class="method-card">
-        <h4>4. 智能去重降险与风险平价权重</h4>
-        <div class="formula-box">s_i = 1 / [ σ_i × (1 + max(0, ρ̄_i)) ] ｜ w_i ∈ [10%, 45%]</div>
-        <p>支持「仅调权重」与「引入低相关资产」双模式：后者自动识别高重叠冗余标的并从 36 标的池引入低相关互补大类（如黄金/红利低波/跨境宽基），再按反波动率 × 反相关性归一化配权。</p>
-      </div>
-      <div class="method-card">
-        <h4>5. 高股息不复权填权与红利税情景</h4>
-        <div class="formula-box">填权判定：raw_close(t) ≥ raw_close(exDate - 1) ｜ 财税〔2015〕101号文</div>
-        <p>近 10 年现金分红按除权除息日年份统计；填权天数严格基于不复权日线（adjust=""）核验，绝不与前复权回测混用。红利税按持股 ≤1 月 20%、1 月–1 年 10%、超 1 年暂免 0% 测算息差。</p>
-      </div>
-      <div class="method-card">
-        <h4>6. 单文件零依赖架构与长期扩展接口（P1/P2）</h4>
-        <div class="formula-box">AlphaLensAnalytics.registerStrategyHook(name, fn) ｜ serializePortfolioState()</div>
-        <p>构建器将计算引擎、行情模块与离线数据全量内联为单个 index.html，支持 file:// 断网直开与 GitHub Pages 一键部署。已预留自定义策略插件钩子、JSON 快照导入导出与 #p= URL 状态回放接口。</p>
-      </div>
-    </div>
+    <div class="method-grid" id="method-grid"></div>
   </div>
 </div>
 
@@ -1093,6 +1062,13 @@ window.ALPHALENS_DATA=DATA;
 var AZ=window.AlphaLensAnalytics;
 var COLORS=(AZ&&AZ.ASSET_COLORS)||['#2563EB','#7C3AED','#0D9488','#D97706','#DC2626','#4F46E5'];
 var $=function(id){return document.getElementById(id);};
+var each=function(list,fn){Array.prototype.forEach.call(list||[],fn);};
+var onAttr=function(list,attr,fn){each(list,function(el){el.onclick=function(){fn(el.getAttribute(attr),el);};});};
+function copyText(text,msg){
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){toast(msg);},function(){fallbackCopy(text);});
+  }else fallbackCopy(text);
+}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function fmt(v,d){if(v==null||!isFinite(v))return '--';return Number(v).toFixed(d==null?2:d);}
 function fmtMoney(v){if(v==null||!isFinite(v))return '--';return '¥'+Math.round(Number(v)).toLocaleString('en-US');}
@@ -1110,6 +1086,22 @@ var S={
   optMode:'diversify_add',cmpA:'current',cmpB:'cross_market_balanced'
 };
 var LIVE_CODES={},LIVE_READY=false,LIVE_TOTAL=0,LAST_OPT_RES=null,TWEEN_CACHE={};
+var OVERLAYS={
+  cmd:['cmd-backdrop','cmd-backdrop','cmd-close-btn'],
+  sheet:['mobile-sheet-backdrop','mobile-sheet-backdrop','sheet-close-btn'],
+  surface:['surface-modal-backdrop','surface-modal-backdrop','sm-close-btn'],
+  opt:['opt-modal-backdrop','v5-modal-backdrop','opt-close-btn'],
+  cmp:['cmp-modal-backdrop','v5-modal-backdrop','cmp-close-btn'],
+  method:['method-modal-backdrop','v5-modal-backdrop','method-close-btn']
+};
+var METHOD_CARDS=[
+  ['1. 底层持仓穿透与代码归一化','E_s = Σ (W_fund × w_{fund,s}) ｜ 美港股代码别名统一映射','将每只 ETF 公开季报前十大重仓占比乘以该基金在组合中的资金权重，按底层股票汇总。对纳指/标普/港股 QDII 跨交易所代码（如 NVDA/AAPL/00700）执行规范化合并，商品 ETF（如黄金 ETF）保留为独立非股票大类。'],
+  ['2. 集中度 HHI 与有效独立持仓数 N_eff','HHI = Σ (w_i / Σw)^2 ｜ N_eff = 1 / HHI','赫芬达尔-赫希曼指数（HHI）衡量穿透后底层权重的真实集中程度；其倒数 N_eff 表示组合等价于多少只等权独立标的。N_eff 越低，说明看似买了多只基金，实际风险仍高度押注少数股票。'],
+  ['3. 风险收益指标（CAGR / Sharpe / Calmar）','CAGR = (NAV_T/NAV_0)^(252/(T-1)) - 1 ｜ Sharpe = (CAGR - 2%) / σ_ann ｜ Calmar = CAGR / |MDD|','全部日线回测严格使用统一近 3 年前复权（qfq）共同交易日对齐序列；年化波动率按日收益率样本标准差乘以 √252；无风险利率默认 2.0%，基准对照采用沪深300ETF（510300）。'],
+  ['4. 智能去重降险与风险平价权重','s_i = 1 / [ σ_i × (1 + max(0, ρ̄_i)) ] ｜ w_i ∈ [10%, 45%] ｜ 非股 ≤14%','支持「仅调权重（含风险非增守卫）」与「引入低相关资产」双模式：后者自动识别高重叠冗余标的并从 36 标的池引入低相关互补大类，通过精确注水投影与 Hamilton 整数分摊保证本金守恒。'],
+  ['5. 高股息不复权填权与红利税情景','填权判定：raw_close(t) ≥ raw_close(exDate - 1) ｜ 财税〔2015〕101号文','近 10 年现金分红按除权除息日年份统计；填权天数严格基于不复权日线（adjust=""）核验，绝不与前复权回测混用。红利税按持股 ≤1 月 20%、1 月–1 年 10%、超 1 年暂免 0% 测算息差。'],
+  ['6. 单文件零依赖架构与长期扩展接口（P1/P2）','AlphaLensAnalytics.registerStrategyHook(name, fn) ｜ serializePortfolioState()','构建器将计算引擎、行情模块与离线数据全量内联为单个 index.html，支持 file:// 断网直开与 GitHub Pages 一键部署。已预留自定义策略插件钩子、JSON 快照导入导出与 #p= URL 状态回放接口。']
+];
 
 function maxDaysParam(){return S.window==='250'?250:null;}
 function windowLabel(){return S.window==='250'?'近 1 年（250 交易日）':'近 3 年（全量对齐）';}
@@ -1117,103 +1109,68 @@ function fmtFillSummary(d){
   if(!d)return '--';
   var fc=Number(d.filledCount)||0,uc=Number(d.unfilledCount)||0;
   if(fc>0&&d.avgFillDays!=null&&isFinite(d.avgFillDays))return '平均 '+Math.round(d.avgFillDays)+' 天（已填 '+fc+' / 未填 '+uc+'）';
-  if(fc===0&&uc>0)return '--（未填 '+uc+' 次）';
-  return '--';
+  return (fc===0&&uc>0)?('--（未填 '+uc+' 次）'):'--';
 }
 
-/* ---------- Linear-grade Smooth Number Tween (Motion-Safe) ---------- */
 function tweenMetric(el, key, targetVal, fmtFn){
   if(!el)return;
-  if(targetVal==null||!isFinite(targetVal)){
-    delete TWEEN_CACHE[key];
-    el.textContent=fmtFn(targetVal);
-    return;
-  }
-  var prev=TWEEN_CACHE[key];
-  TWEEN_CACHE[key]=targetVal;
+  if(targetVal==null||!isFinite(targetVal)){delete TWEEN_CACHE[key];el.textContent=fmtFn(targetVal);return;}
+  var prev=TWEEN_CACHE[key];TWEEN_CACHE[key]=targetVal;
   var reduce=(S.motion==='off')||(typeof window!=='undefined'&&window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  if(reduce||prev==null||!isFinite(prev)||Math.abs(targetVal-prev)<1e-6){
-    el.textContent=fmtFn(targetVal);
-    return;
-  }
+  if(reduce||prev==null||!isFinite(prev)||Math.abs(targetVal-prev)<1e-6){el.textContent=fmtFn(targetVal);return;}
   var startTs=performance.now(),dur=280;
-  function step(now){
-    var p=Math.min(1,(now-startTs)/dur);
-    var ease=1-Math.pow(1-p,3);
-    el.textContent=fmtFn(prev+(targetVal-prev)*ease);
+  (function step(now){
+    var p=Math.min(1,(now-startTs)/dur),ease=1-Math.pow(1-p,3);
+    el.textContent=fmtFn(p<1?prev+(targetVal-prev)*ease:targetVal);
     if(p<1)requestAnimationFrame(step);
-    else el.textContent=fmtFn(targetVal);
-  }
-  requestAnimationFrame(step);
+  })(startTs);
 }
 
-/* ---------- Sliding Obsidian Keycap Mask (1:1 muse-grammar-notes) ---------- */
 function syncSlidingMask(wrapEl){
   if(!wrapEl)return;
-  var pill=wrapEl.querySelector('.slide-pill');
-  var active=wrapEl.querySelector('.slide-group button.on');
+  var pill=wrapEl.querySelector('.slide-pill'),active=wrapEl.querySelector('.slide-group button.on');
   if(!pill||!active)return;
-  var wrapRect=wrapEl.getBoundingClientRect();
-  var actRect=active.getBoundingClientRect();
-  if(!wrapRect.width||!actRect.width)return;
-  var x=Math.max(0,actRect.left-wrapRect.left-(wrapEl.clientLeft||0));
-  pill.style.width=actRect.width.toFixed(1)+'px';
-  pill.style.transform='translateX('+x.toFixed(1)+'px)';
+  var wr=wrapEl.getBoundingClientRect(),ar=active.getBoundingClientRect();
+  if(!wr.width||!ar.width)return;
+  pill.style.width=ar.width.toFixed(1)+'px';
+  pill.style.transform='translateX('+Math.max(0,ar.left-wr.left-(wrapEl.clientLeft||0)).toFixed(1)+'px)';
   wrapEl.setAttribute('data-mask','true');
 }
-function syncAllSlidingMasks(){
-  Array.prototype.forEach.call(document.querySelectorAll('[data-slide-wrap]'),syncSlidingMask);
-}
+function syncAllSlidingMasks(){each(document.querySelectorAll('[data-slide-wrap]'),syncSlidingMask);}
 
-/* ---------- Pill Toast with Optional Action (Undo / Jump) ---------- */
 var TOAST_TIMER=null;
 function toast(msg, action){
-  var el=$('app-toast');
-  if(!el)return;
+  var el=$('app-toast');if(!el)return;
   el.innerHTML='<span>'+esc(msg)+'</span>'+(action?'<button type="button" class="toast-act" id="toast-act-btn">'+esc(action.label)+'</button>':'');
   if(action&&typeof action.onClick==='function'){
     var btn=$('toast-act-btn');
-    if(btn)btn.onclick=function(){
-      el.className='toast';
-      action.onClick();
-    };
+    if(btn)btn.onclick=function(){el.className='toast';action.onClick();};
   }
   el.className='toast show';
   if(TOAST_TIMER)clearTimeout(TOAST_TIMER);
   TOAST_TIMER=setTimeout(function(){el.className='toast';},action?4200:2400);
 }
 
-/* ---------- Exclusive Overlay State Machine ---------- */
 var CMD_ITEMS=[],CMD_ACTIVE=0,LAST_PEN_CACHE=null;
 function closeOverlays(){
   S.overlayOpen=null;
-  var ci=$('cmd-input');
-  if(ci&&document.activeElement===ci)ci.blur();
-  $('cmd-backdrop').className='cmd-backdrop';
-  $('mobile-sheet-backdrop').className='mobile-sheet-backdrop';
-  $('surface-modal-backdrop').className='surface-modal-backdrop';
-  $('opt-modal-backdrop').className='v5-modal-backdrop';
-  $('cmp-modal-backdrop').className='v5-modal-backdrop';
-  $('method-modal-backdrop').className='v5-modal-backdrop';
+  var ci=$('cmd-input');if(ci&&document.activeElement===ci)ci.blur();
+  Object.keys(OVERLAYS).forEach(function(k){$(OVERLAYS[k][0]).className=OVERLAYS[k][1];});
+  syncMobileDock();
+}
+function openOverlay(name){
+  closeOverlays();
+  S.overlayOpen=name;
+  var cfg=OVERLAYS[name];
+  if(cfg)$(cfg[0]).className=cfg[1]+' open';
   syncMobileDock();
 }
 function openCmdPalette(){
-  closeOverlays();
-  S.overlayOpen='cmd';
-  $('cmd-backdrop').className='cmd-backdrop open';
-  var inp=$('cmd-input');
-  inp.value='';
-  renderCmdResults('');
+  openOverlay('cmd');
+  var inp=$('cmd-input');inp.value='';renderCmdResults('');
   setTimeout(function(){if(S.overlayOpen==='cmd')inp.focus();},30);
-  syncMobileDock();
 }
-function openMobileSheet(){
-  closeOverlays();
-  S.overlayOpen='sheet';
-  renderMobileSheetBody();
-  $('mobile-sheet-backdrop').className='mobile-sheet-backdrop open';
-  syncMobileDock();
-}
+function openMobileSheet(){openOverlay('sheet');renderMobileSheetBody();}
 function renderSurfaceModal(){
   if(!LAST_PEN_CACHE||!AZ.renderSurface3DCanvas)return;
   var pen=LAST_PEN_CACHE.pen,corr=LAST_PEN_CACHE.corr,curve=LAST_PEN_CACHE.curve;
@@ -1225,85 +1182,46 @@ function renderSurfaceModal(){
       ['Y · 重仓重合度',m.overlapPct.toFixed(1)+'%','被多基共持资金占比（0~50%）',m.overlapPct>=15?'var(--rose)':'var(--ink)'],
       ['Z · 综合风险分',m.riskScore+' / 100',m.statusLabel+' · 相关性 '+m.avgCorr.toFixed(2),riskCol],
       ['距理想分散区',m.distIdeal+' 格','理想参照：单股≤5% · 重合0%','var(--emerald)']
-    ].map(function(x){
-      return '<div class="sm-mcard"><div class="k">'+x[0]+'</div><div class="v" style="color:'+x[3]+'">'+x[1]+'</div><div class="s">'+x[2]+'</div></div>';
-    }).join('');
+    ].map(function(x){return '<div class="sm-mcard"><div class="k">'+x[0]+'</div><div class="v" style="color:'+x[3]+'">'+x[1]+'</div><div class="s">'+x[2]+'</div></div>';}).join('');
   }
   $('sm-presets').innerHTML=(DATA.presets||[]).map(function(p){
     return '<button type="button" class="key-btn'+(S.preset===p.id?' primary':'')+'" data-smpreset="'+esc(p.id)+'">'+esc(p.name)+'</button>';
   }).join('');
-  Array.prototype.forEach.call($('sm-presets').querySelectorAll('[data-smpreset]'),function(b){
-    b.onclick=function(){applyPreset(b.getAttribute('data-smpreset'));};
-  });
+  onAttr($('sm-presets').querySelectorAll('[data-smpreset]'),'data-smpreset',applyPreset);
   AZ.renderSurface3DCanvas($('surface-modal-canvas'),pen,corr,curve,{expanded:true});
 }
-function openSurfaceModal(){
-  closeOverlays();
-  S.overlayOpen='surface';
-  $('surface-modal-backdrop').className='surface-modal-backdrop open';
-  renderSurfaceModal();
-  requestAnimationFrame(renderSurfaceModal);
-}
+function openSurfaceModal(){openOverlay('surface');renderSurfaceModal();requestAnimationFrame(renderSurfaceModal);}
 
-/* ---------- Thesis-Ready High-DPI PNG / SVG Export ---------- */
 function triggerDownloadHref(href, filename){
-  var a=document.createElement('a');
-  a.href=href;a.download=filename;
+  var a=document.createElement('a');a.href=href;a.download=filename;
   document.body.appendChild(a);a.click();document.body.removeChild(a);
+}
+function frameCanvas(src,w,h,pad,title,fontSpec,hdrH,scale){
+  var c=document.createElement('canvas');
+  c.width=(w+pad*2)*scale;c.height=(h+pad*2+hdrH)*scale;
+  var ctx=c.getContext('2d');ctx.scale(scale,scale);
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w+pad*2,h+pad*2+hdrH);
+  if(title){ctx.fillStyle='#0f172a';ctx.font=fontSpec;ctx.fillText(title,pad,pad+hdrH*0.58);}
+  ctx.drawImage(src,pad,pad+hdrH,w,h);
+  return c.toDataURL('image/png');
 }
 function exportCanvasPNG(canvas, filename, title){
   if(!canvas||!canvas.width||!canvas.height){toast('当前画布尚未就绪');return;}
-  var out=document.createElement('canvas');
-  var pad=24,hdrH=title?34:0;
-  out.width=canvas.width+pad*2;
-  out.height=canvas.height+pad*2+hdrH;
-  var ctx=out.getContext('2d');
-  ctx.fillStyle='#ffffff';
-  ctx.fillRect(0,0,out.width,out.height);
-  if(title){
-    ctx.fillStyle='#111827';
-    ctx.font='bold 22px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif';
-    ctx.fillText(title,pad,pad+20);
-  }
-  ctx.drawImage(canvas,pad,pad+hdrH);
-  triggerDownloadHref(out.toDataURL('image/png'),filename);
+  triggerDownloadHref(frameCanvas(canvas,canvas.width,canvas.height,24,title,'bold 22px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif',title?34:0,1),filename);
   toast('已导出高清 PNG：'+filename);
 }
 function exportSvgPNG(containerEl, filename, title){
   var svg=containerEl&&containerEl.querySelector?containerEl.querySelector('svg'):null;
   if(!svg){toast('未找到可导出的图表');return;}
-  var clone=svg.cloneNode(true);
-  var vb=(clone.getAttribute('viewBox')||'0 0 640 240').split(/\s+/).map(Number);
-  var w=vb[2]||640,h=vb[3]||240,scale=2;
-  clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
-  clone.setAttribute('width',w);clone.setAttribute('height',h);
-  // Resolve CSS vars to thesis-friendly light palette for crisp print/Word figures
-  var xml=new XMLSerializer().serializeToString(clone)
-    .replace(/var\(--ink,[^)]+\)/g,'#0f172a')
-    .replace(/var\(--ink-soft,[^)]+\)/g,'#334155')
-    .replace(/var\(--ink-faint,[^)]+\)/g,'#64748b')
-    .replace(/var\(--line,[^)]+\)/g,'#cbd5e1')
-    .replace(/var\(--line2,[^)]+\)/g,'#94a3b8')
-    .replace(/var\(--surface,[^)]+\)/g,'#f8fafc')
-    .replace(/var\(--panel,[^)]+\)/g,'#ffffff');
-  var blob=new Blob([xml],{type:'image/svg+xml;charset=utf-8'});
-  var url=URL.createObjectURL(blob);
-  var img=new Image();
+  var clone=svg.cloneNode(true),vb=(clone.getAttribute('viewBox')||'0 0 640 240').split(/\s+/).map(Number);
+  var w=vb[2]||640,h=vb[3]||240;
+  clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.setAttribute('width',w);clone.setAttribute('height',h);
+  var palette={'--ink':'#0f172a','--ink-soft':'#334155','--ink-faint':'#64748b','--line':'#cbd5e1','--line2':'#94a3b8','--surface':'#f8fafc','--panel':'#ffffff'};
+  var xml=new XMLSerializer().serializeToString(clone).replace(/var\((--[a-z0-9-]+),[^)]+\)/g,function(m,k){return palette[k]||m;});
+  var url=URL.createObjectURL(new Blob([xml],{type:'image/svg+xml;charset=utf-8'})),img=new Image();
   img.onload=function(){
-    var pad=20,hdrH=title?26:0;
-    var c=document.createElement('canvas');
-    c.width=(w+pad*2)*scale;c.height=(h+pad*2+hdrH)*scale;
-    var ctx=c.getContext('2d');
-    ctx.scale(scale,scale);
-    ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w+pad*2,h+pad*2+hdrH);
-    if(title){
-      ctx.fillStyle='#0f172a';
-      ctx.font='600 13px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif';
-      ctx.fillText(title,pad,pad+14);
-    }
-    ctx.drawImage(img,pad,pad+hdrH,w,h);
     URL.revokeObjectURL(url);
-    triggerDownloadHref(c.toDataURL('image/png'),filename);
+    triggerDownloadHref(frameCanvas(img,w,h,20,title,'600 13px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif',title?26:0,2),filename);
     toast('已导出论文高清 PNG：'+filename);
   };
   img.onerror=function(){URL.revokeObjectURL(url);toast('图表导出失败');};
@@ -1458,94 +1376,71 @@ function renderOptModal(){
   }).join('');
   $('opt-rationale').innerHTML=(res.rationale||[]).map(function(r){return '<li>'+esc(r)+'</li>';}).join('');
 }
-function openOptModal(){
-  closeOverlays();
-  S.overlayOpen='opt';
-  $('opt-modal-backdrop').className='v5-modal-backdrop open';
-  renderOptModal();
-}
+function openOptModal(){openOverlay('opt');renderOptModal();}
 function applyOptimization(){
   if(!LAST_OPT_RES||!LAST_OPT_RES.suggestedPositions||!LAST_OPT_RES.suggestedPositions.length)return;
   captureUndo();
   S.positions=LAST_OPT_RES.suggestedPositions.map(function(p){return {code:p.code,amount:Number(p.amount)};});
   S.preset=null;S.flowFocus=null;
   S.activeDrill=S.positions[0]?S.positions[0].code:null;
-  closeOverlays();
-  syncPresetHighlight();
-  saveUserState();
-  renderPositions();
-  renderPen();
+  closeOverlays();syncPresetHighlight();saveUserState();renderPositions();renderPen();
   toast('已应用智能去重降险方案（综合风险分 '+LAST_OPT_RES.before.riskScore+' → '+LAST_OPT_RES.after.riskScore+'）',{label:'撤销',onClick:restoreUndo});
 }
 
-/* ---------- A/B Portfolio Comparison Lab Modal ---------- */
 function resolveCmpPortfolio(key){
-  var A=DATA.assets||{};
+  var A=DATA.assets||{},presets=DATA.presets||[];
   if(key==='current'){
-    var pObj=(DATA.presets||[]).filter(function(x){return x.id===S.preset;})[0];
+    var pObj=presets.find(function(x){return x.id===S.preset;});
     return {label:pObj?('当前: '+pObj.name):'当前自定义组合',positions:S.positions.map(function(x){return {code:x.code,amount:Number(x.amount)};})};
   }
   if(key==='optimized'){
     var opt=AZ.optimizePortfolio?AZ.optimizePortfolio(S.positions,A,maxDaysParam(),S.optMode):null;
     return {label:'智能优化方案',positions:(opt&&opt.suggestedPositions)||S.positions};
   }
-  var preset=(DATA.presets||[]).filter(function(x){return x.id===key;})[0];
-  if(preset)return {label:preset.name,positions:preset.positions.map(function(x){return {code:x.code,amount:Number(x.amount)};})};
-  return {label:'当前组合',positions:S.positions};
+  var preset=presets.find(function(x){return x.id===key;});
+  return preset?{label:preset.name,positions:preset.positions.map(function(x){return {code:x.code,amount:Number(x.amount)};})}:{label:'当前组合',positions:S.positions};
 }
 function populateCmpSelects(){
   var opts=[{id:'current',name:'当前持仓组合'},{id:'optimized',name:'当前组合 · 智能优化方案'}].concat((DATA.presets||[]).map(function(p){return {id:p.id,name:'预设 · '+p.name};}));
   var html=opts.map(function(o){return '<option value="'+esc(o.id)+'">'+esc(o.name)+'</option>';}).join('');
-  $('cmp-select-a').innerHTML=html;
-  $('cmp-select-b').innerHTML=html;
+  $('cmp-select-a').innerHTML=html;$('cmp-select-b').innerHTML=html;
   if(!opts.some(function(o){return o.id===S.cmpA;}))S.cmpA='current';
   if(!opts.some(function(o){return o.id===S.cmpB;}))S.cmpB=(DATA.presets&&DATA.presets[4]&&DATA.presets[4].id)||'optimized';
-  $('cmp-select-a').value=S.cmpA;
-  $('cmp-select-b').value=S.cmpB;
+  $('cmp-select-a').value=S.cmpA;$('cmp-select-b').value=S.cmpB;
 }
 function renderCmpModal(){
   if(!AZ.comparePortfolios)return;
   var a=resolveCmpPortfolio(S.cmpA),b=resolveCmpPortfolio(S.cmpB);
   var cmp=AZ.comparePortfolios(a.positions,b.positions,DATA.assets||{},maxDaysParam(),a.label,b.label);
   $('cmp-chart-box').innerHTML=AZ.compareNavSVG?AZ.compareNavSVG(cmp):'';
-  function fmtCell(v, kind){
+  function fmtCell(v,kind){
     if(v==null||!isFinite(v))return '--';
     if(kind==='int')return Math.round(v)+' 分';
     if(kind==='pct1')return v.toFixed(1)+'%';
     if(kind==='spct1')return (v>=0?'+':'')+v.toFixed(1)+'%';
-    if(kind==='num1')return v.toFixed(1);
-    return v.toFixed(2);
+    return v.toFixed(kind==='num1'?1:2);
   }
-  var head='<thead><tr><th>量化评估维度</th><th>A · '+esc(a.label)+'</th><th>B · '+esc(b.label)+'</th></tr></thead>';
-  var body='<tbody>'+cmp.rows.map(function(r){
-    var clsA=r.winner==='A'?'cmp-win':'',clsB=r.winner==='B'?'cmp-win':'';
-    var tagA=r.winner==='A'?'<span class="cmp-badge">优</span>':'';
-    var tagB=r.winner==='B'?'<span class="cmp-badge">优</span>':'';
-    return '<tr><td>'+esc(r.name)+'</td><td class="'+clsA+'">'+fmtCell(r.a,r.fmt)+tagA+'</td><td class="'+clsB+'">'+fmtCell(r.b,r.fmt)+tagB+'</td></tr>';
+  $('cmp-table').innerHTML='<thead><tr><th>量化评估维度</th><th>A · '+esc(a.label)+'</th><th>B · '+esc(b.label)+'</th></tr></thead><tbody>'+cmp.rows.map(function(r){
+    return '<tr><td>'+esc(r.name)+'</td><td class="'+(r.winner==='A'?'cmp-win':'')+'">'+fmtCell(r.a,r.fmt)+(r.winner==='A'?'<span class="cmp-badge">优</span>':'')+'</td><td class="'+(r.winner==='B'?'cmp-win':'')+'">'+fmtCell(r.b,r.fmt)+(r.winner==='B'?'<span class="cmp-badge">优</span>':'')+'</td></tr>';
   }).join('')+'</tbody>';
-  $('cmp-table').innerHTML=head+body;
 }
 function openCmpModal(presetA, presetB){
-  closeOverlays();
-  if(presetA)S.cmpA=presetA;
-  if(presetB)S.cmpB=presetB;
-  S.overlayOpen='cmp';
-  populateCmpSelects();
-  $('cmp-modal-backdrop').className='v5-modal-backdrop open';
-  renderCmpModal();
+  if(presetA)S.cmpA=presetA;if(presetB)S.cmpB=presetB;
+  openOverlay('cmp');populateCmpSelects();renderCmpModal();
 }
 function openMethodModal(){
-  closeOverlays();
-  S.overlayOpen='method';
-  $('method-modal-backdrop').className='v5-modal-backdrop open';
+  var g=$('method-grid');
+  if(g&&!g.childElementCount){
+    g.innerHTML=METHOD_CARDS.map(function(c){
+      return '<div class="method-card"><h4>'+esc(c[0])+'</h4><div class="formula-box">'+esc(c[1])+'</div><p>'+esc(c[2])+'</p></div>';
+    }).join('');
+  }
+  openOverlay('method');
 }
 function syncMobileDock(){
-  var btns=document.querySelectorAll('#mobile-dock .dock-btn');
-  Array.prototype.forEach.call(btns,function(b){
+  each(document.querySelectorAll('#mobile-dock .dock-btn'),function(b){
     var k=b.getAttribute('data-dock');
-    var on=(S.overlayOpen==='sheet'&&k==='sheet')
-      ||(S.overlayOpen==='cmd'&&k==='cmd')
-      ||(!S.overlayOpen&&k===S.main);
+    var on=(S.overlayOpen==='sheet'&&k==='sheet')||(S.overlayOpen==='cmd'&&k==='cmd')||(!S.overlayOpen&&k===S.main);
     b.className=on?'dock-btn active':'dock-btn';
   });
 }
@@ -2006,26 +1901,22 @@ function boot(){
   var adjLabel=(m.priceAdjustMode==='qfq'?'前复权 (qfq)':'--')+' / 填权核验：'+(m.fillCheckAdjustMode==='raw'?'严格不复权 (raw)':'--');
   var rangeLabel=(m.backtestStartDate&&m.backtestEndDate)?(m.backtestStartDate+' ~ '+m.backtestEndDate):'--';
   $('footer-note').innerHTML='数据生成时间：'+esc(m.generatedAt||'--')
-    +' &nbsp;·&nbsp; 回测基础区间：'+esc(rangeLabel)
-    +' &nbsp;·&nbsp; 价格口径：'+esc(adjLabel)
+    +' &nbsp;·&nbsp; 回测基础区间：'+esc(rangeLabel)+' &nbsp;·&nbsp; 价格口径：'+esc(adjLabel)
     +'<br>ETF 仅穿透最新季度前十大重仓（美股/港股重仓已做别名归一化），覆盖率不等于全仓；未填权年份以红柱标注。'
     +'<br>数据源：'+esc((m.dataSources&&m.dataSources.etfHoldings)||'--')
     +' ｜ '+esc((m.dataSources&&m.dataSources.dividends)||'--')
     +' ｜ '+esc((m.dataSources&&m.dataSources.dailyPrices)||'--');
 
-  var etfCodes=Object.keys(assets).filter(function(c){return assets[c].type==='ETF';}).sort();
-  var stkCodes=Object.keys(assets).filter(function(c){return assets[c].type!=='ETF';}).sort();
   var mkOpt=function(c){var a=assets[c];return '<option value="'+esc(c)+'">'+esc(c)+' '+esc(a.name)+' ['+esc(a.category||a.type)+']</option>';};
+  var keys=Object.keys(assets).sort();
   $('asset-select').innerHTML=
-    '<optgroup label="ETF 标的（含美股/港股 QDII 与科技）">'+etfCodes.map(mkOpt).join('')+'</optgroup>'
-    +'<optgroup label="高股息 A 股">'+stkCodes.map(mkOpt).join('')+'</optgroup>';
+    '<optgroup label="ETF 标的（含美股/港股 QDII 与科技）">'+keys.filter(function(c){return assets[c].type==='ETF';}).map(mkOpt).join('')+'</optgroup>'
+    +'<optgroup label="高股息 A 股">'+keys.filter(function(c){return assets[c].type!=='ETF';}).map(mkOpt).join('')+'</optgroup>';
 
   $('preset-list').innerHTML=(DATA.presets||[]).map(function(p){
     return '<button type="button" class="preset" data-id="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><span>'+esc(p.desc)+'</span></button>';
   }).join('');
-  Array.prototype.forEach.call($('preset-list').children,function(b){
-    b.onclick=function(){applyPreset(b.getAttribute('data-id'));};
-  });
+  onAttr($('preset-list').children,'data-id',function(id){applyPreset(id);});
 
   $('add-btn').onclick=function(){
     var c=$('asset-select').value,amt=Number($('amount-input').value);
@@ -2034,48 +1925,39 @@ function boot(){
     toast('已添加「'+((assets[c]&&assets[c].name)||c)+'」'+fmtMoney(amt));
   };
   $('total-amount-input').oninput=function(){scaleTotalAmount(this.value,true);};
-  Array.prototype.forEach.call($('cap-chips').querySelectorAll('button[data-total]'),function(b){
-    b.onclick=function(){scaleTotalAmount(Number(b.getAttribute('data-total')),false);};
-  });
+  onAttr($('cap-chips').querySelectorAll('button[data-total]'),'data-total',function(v){scaleTotalAmount(Number(v),false);});
   $('equal-weight-btn').onclick=equalizePositions;
+  onAttr($('stage-mode-seg').children,'data-smode',setStageMode);
+  onAttr($('holdings-view-tabs').children,'data-hview',setHoldingsView);
+  onAttr($('window-seg').children,'data-window',setWindow);
+  onAttr(document.querySelectorAll('.main-tabs button'),'data-main',switchMainTab);
 
-  Array.prototype.forEach.call($('stage-mode-seg').children,function(b){
-    b.onclick=function(){setStageMode(b.getAttribute('data-smode'));};
+  // Unified close buttons & backdrop click handlers for all 6 exclusive overlays
+  Object.keys(OVERLAYS).forEach(function(k){
+    var cfg=OVERLAYS[k],bg=$(cfg[0]),btn=$(cfg[2]);
+    if(btn)btn.onclick=closeOverlays;
+    if(bg)bg.onclick=function(e){if(e.target===bg)closeOverlays();};
   });
-  Array.prototype.forEach.call($('holdings-view-tabs').children,function(b){
-    b.onclick=function(){setHoldingsView(b.getAttribute('data-hview'));};
-  });
-  $('surf-reset-btn').onclick=function(){if(AZ.resetSurface3DView)AZ.resetSurface3DView();};
+
+  $('surf-reset-btn').onclick=$('sm-reset-btn').onclick=function(){if(AZ.resetSurface3DView)AZ.resetSurface3DView();};
   $('surf-expand-btn').onclick=openSurfaceModal;
   $('sm-cam-low').onclick=function(){if(AZ.setSurface3DView)AZ.setSurface3DView(-0.78,0.22,1.04);};
   $('sm-cam-top').onclick=function(){if(AZ.setSurface3DView)AZ.setSurface3DView(-0.62,0.94,0.96);};
   $('sm-zoom-in').onclick=function(){if(AZ.zoomSurface3D)AZ.zoomSurface3D(0.14);};
   $('sm-zoom-out').onclick=function(){if(AZ.zoomSurface3D)AZ.zoomSurface3D(-0.14);};
-  $('sm-reset-btn').onclick=function(){if(AZ.resetSurface3DView)AZ.resetSurface3DView();};
-  $('sm-close-btn').onclick=closeOverlays;
-  $('surface-modal-backdrop').onclick=function(e){if(e.target===$('surface-modal-backdrop'))closeOverlays();};
-
   $('flow-chart').onclick=function(e){
     var node=e.target&&e.target.closest?e.target.closest('.flow-node'):null;
-    if(!node)return;
-    selectFlowCode(node.getAttribute('data-flow-code'));
+    if(node)selectFlowCode(node.getAttribute('data-flow-code'));
   };
   $('flow-reset-btn').onclick=function(){S.flowFocus=null;renderPen();};
   $('adv-panel').ontoggle=function(){$('adv-arrow-txt').textContent=$('adv-panel').open?'收起图表 ▴':'展开图表 ▾';};
 
-  Array.prototype.forEach.call($('window-seg').children,function(b){
-    b.onclick=function(){setWindow(b.getAttribute('data-window'));};
+  onAttr($('div-table').querySelectorAll('th[data-sort]'),'data-sort',function(k){
+    if(S.sortKey===k)S.sortDir*=-1;else{S.sortKey=k;S.sortDir=-1;}
+    renderDivTable();
   });
-  Array.prototype.forEach.call(document.querySelectorAll('.main-tabs button'),function(b){
-    b.onclick=function(){switchMainTab(b.getAttribute('data-main'));};
-  });
-  Array.prototype.forEach.call($('div-table').querySelectorAll('th[data-sort]'),function(th){
-    th.onclick=function(){var k=th.getAttribute('data-sort');if(S.sortKey===k)S.sortDir*=-1;else{S.sortKey=k;S.sortDir=-1;}renderDivTable();};
-  });
-  Array.prototype.forEach.call($('period-seg').children,function(b){
-    b.onclick=function(){S.period=b.getAttribute('data-period');
-      Array.prototype.forEach.call($('period-seg').children,function(x){x.className=x===b?'on':'';});
-      saveUserState();renderTax();};
+  onAttr($('period-seg').children,'data-period',function(v,b){
+    S.period=v;each($('period-seg').children,function(x){x.className=x===b?'on':'';});saveUserState();renderTax();
   });
   $('principal').oninput=function(){S.principal=Number(this.value)||0;saveUserState();renderTax();};
   $('benchmark').oninput=function(){S.benchmark=Number(this.value);$('bench-val').textContent=fmt(S.benchmark,1)+'%';saveUserState();renderTax();};
@@ -2087,15 +1969,10 @@ function boot(){
 
   $('theme-btn').onclick=toggleTheme;
   $('motion-btn').onclick=function(){
-    applyMotionPref(S.motion==='off'?'on':'off');
-    saveUserState();
+    applyMotionPref(S.motion==='off'?'on':'off');saveUserState();
     toast(S.motion==='off'?'已切换静谧模式（暂停 3D 摆动）':'已开启流畅物理动效');
   };
-
-  // Command Palette & Keyboard Shortcuts (⌘K / Ctrl+K)
   $('cmd-open-btn').onclick=openCmdPalette;
-  $('cmd-close-btn').onclick=closeOverlays;
-  $('cmd-backdrop').onclick=function(e){if(e.target===$('cmd-backdrop'))closeOverlays();};
   $('cmd-input').oninput=function(){renderCmdResults(this.value);};
   $('cmd-input').onkeydown=function(e){
     if(e.key==='ArrowDown'){e.preventDefault();if(CMD_ITEMS.length){CMD_ACTIVE=(CMD_ACTIVE+1)%CMD_ITEMS.length;syncCmdActive();}}
@@ -2104,119 +1981,74 @@ function boot(){
     else if(e.key==='Escape'){closeOverlays();}
   };
   document.addEventListener('keydown',function(e){
-    if((e.metaKey||e.ctrlKey)&&String(e.key).toLowerCase()==='k'){
-      e.preventDefault();
-      if(S.overlayOpen==='cmd')closeOverlays();else openCmdPalette();
-    }else if(e.key==='Escape'&&S.overlayOpen){
-      closeOverlays();
-    }
+    if((e.metaKey||e.ctrlKey)&&String(e.key).toLowerCase()==='k'){e.preventDefault();if(S.overlayOpen==='cmd')closeOverlays();else openCmdPalette();}
+    else if(e.key==='Escape'&&S.overlayOpen){closeOverlays();}
   });
-
-  // Mobile Dock & Bottom Sheet
-  Array.prototype.forEach.call(document.querySelectorAll('#mobile-dock .dock-btn'),function(b){
-    b.onclick=function(){
-      var act=b.getAttribute('data-dock');
-      if(act==='pen'||act==='div'){closeOverlays();switchMainTab(act);}
-      else if(act==='sheet'){if(S.overlayOpen==='sheet')closeOverlays();else openMobileSheet();}
-      else if(act==='cmd'){if(S.overlayOpen==='cmd')closeOverlays();else openCmdPalette();}
-      else if(act==='theme'){toggleTheme();}
-    };
+  onAttr(document.querySelectorAll('#mobile-dock .dock-btn'),'data-dock',function(act){
+    if(act==='pen'||act==='div'){closeOverlays();switchMainTab(act);}
+    else if(act==='sheet'){if(S.overlayOpen==='sheet')closeOverlays();else openMobileSheet();}
+    else if(act==='cmd'){if(S.overlayOpen==='cmd')closeOverlays();else openCmdPalette();}
+    else if(act==='theme'){toggleTheme();}
   });
-  $('sheet-close-btn').onclick=closeOverlays;
-  $('mobile-sheet-backdrop').onclick=function(e){if(e.target===$('mobile-sheet-backdrop'))closeOverlays();};
 
   // Restore saved preferences (URL #p= snapshot takes precedence over localStorage)
   var hashState=null;
   try{
     var h=String(window.location.hash||'');
-    if(h.indexOf('#p=')===0&&AZ.deserializePortfolioState){
-      hashState=AZ.deserializePortfolioState(h.slice(3),assets);
-    }
+    if(h.indexOf('#p=')===0&&AZ.deserializePortfolioState)hashState=AZ.deserializePortfolioState(h.slice(3),assets);
   }catch(_){}
   var restored=applyLoadedState(hashState||loadUserState());
   if(hashState)toast('已从分享链接恢复组合快照');
   document.documentElement.setAttribute('data-theme',S.theme);
   applyMotionPref(S.motion);
-  $('principal').value=S.principal;
-  $('benchmark').value=S.benchmark;$('bench-val').textContent=fmt(S.benchmark,1)+'%';
-  Array.prototype.forEach.call($('period-seg').children,function(b){b.className=b.getAttribute('data-period')===S.period?'on':'';});
-  Array.prototype.forEach.call($('stage-mode-seg').children,function(b){b.className=b.getAttribute('data-smode')===S.stageMode?'on':'';});
+  $('principal').value=S.principal;$('benchmark').value=S.benchmark;$('bench-val').textContent=fmt(S.benchmark,1)+'%';
+  each($('period-seg').children,function(b){b.className=b.getAttribute('data-period')===S.period?'on':'';});
+  each($('stage-mode-seg').children,function(b){b.className=b.getAttribute('data-smode')===S.stageMode?'on':'';});
   syncWindowButtons();
-  Array.prototype.forEach.call(document.querySelectorAll('.main-tabs button'),function(x){
-    var on=x.getAttribute('data-main')===S.main;
-    x.className=on?'on':'';x.setAttribute('aria-selected',on?'true':'false');
+  each(document.querySelectorAll('.main-tabs button'),function(x){
+    var on=x.getAttribute('data-main')===S.main;x.className=on?'on':'';x.setAttribute('aria-selected',on?'true':'false');
   });
   $('view-pen').className='view'+(S.main==='pen'?' on':'');
   $('view-div').className='view'+(S.main==='div'?' on':'');
   syncMobileDock();
 
-  // v5.0 Modals: Smart Optimizer, A/B Comparison Lab, Academic Methodology
   $('opt-open-btn').onclick=openOptModal;
-  $('opt-close-btn').onclick=closeOverlays;
-  $('opt-modal-backdrop').onclick=function(e){if(e.target===$('opt-modal-backdrop'))closeOverlays();};
   $('opt-mode-weights').onclick=function(){S.optMode='weights_only';renderOptModal();};
   $('opt-mode-div').onclick=function(){S.optMode='diversify_add';renderOptModal();};
   $('opt-apply-btn').onclick=applyOptimization;
   $('opt-to-cmp-btn').onclick=function(){openCmpModal('current','optimized');};
-
   $('cmp-open-btn').onclick=function(){openCmpModal();};
-  $('cmp-close-btn').onclick=closeOverlays;
-  $('cmp-modal-backdrop').onclick=function(e){if(e.target===$('cmp-modal-backdrop'))closeOverlays();};
   $('cmp-select-a').onchange=function(){S.cmpA=this.value;renderCmpModal();};
   $('cmp-select-b').onchange=function(){S.cmpB=this.value;renderCmpModal();};
-  $('cmp-export-png').onclick=function(){exportSvgPNG($('cmp-chart-box'),'AlphaLens-AB对比净值曲线.png','AlphaLens 组合 A/B 历史净值对比（前复权归一化）');};
-
   $('method-open-btn').onclick=openMethodModal;
-  $('method-close-btn').onclick=closeOverlays;
-  $('method-modal-backdrop').onclick=function(e){if(e.target===$('method-modal-backdrop'))closeOverlays();};
 
-  // Thesis PNG Exports & Interactive Chart Controls
   $('sm-export-png').onclick=function(){exportCanvasPNG($('surface-modal-canvas'),'AlphaLens-三维风险沙盘.png','AlphaLens 风险三维立体沙盘 · 地质剖面');};
+  $('cmp-export-png').onclick=function(){exportSvgPNG($('cmp-chart-box'),'AlphaLens-AB对比净值曲线.png','AlphaLens 组合 A/B 历史净值对比（前复权归一化）');};
   $('export-corr-png').onclick=function(){exportSvgPNG($('corr-chart'),'AlphaLens-资产相关性矩阵.png','AlphaLens 资产走势相关性矩阵（Pearson）');};
   $('export-nav-png').onclick=function(){exportSvgPNG($('nav-chart'),'AlphaLens-净值与回撤曲线.png','AlphaLens 组合历史净值与最大回撤（含沪深300基准）');};
-  $('nav-bench-btn').onclick=function(){
-    S.showBench=!S.showBench;
-    this.className='key-btn'+(S.showBench?' on':'');
-    renderPen();
-  };
+  $('nav-bench-btn').onclick=function(){S.showBench=!S.showBench;this.className='key-btn'+(S.showBench?' on':'');renderPen();};
 
-  // Merged Holdings Filter & Search
   $('mf-all').onclick=function(){S.mergedFilter='all';$('mf-all').className='key-btn mf-btn on';$('mf-dup').className='key-btn mf-btn';renderPen();};
   $('mf-dup').onclick=function(){S.mergedFilter='dup';$('mf-dup').className='key-btn mf-btn on';$('mf-all').className='key-btn mf-btn';renderPen();};
   $('merged-search').oninput=function(){S.mergedQuery=String(this.value||'').trim().toLowerCase();renderPen();};
 
-  // Report, Share Link & JSON Import/Export
-  $('copy-report').onclick=function(){
-    var md=currentCheckup().md;
-    if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(md).then(function(){toast('诊断报告已复制到剪贴板');},function(){fallbackCopy(md);});
-    }else fallbackCopy(md);
-  };
-  $('download-report').onclick=function(){
-    downloadMarkdown('AlphaLens-组合穿透报告-'+new Date().toISOString().slice(0,10)+'.md',currentCheckup().md);
-    toast('诊断报告已下载');
-  };
+  $('copy-report').onclick=function(){copyText(currentCheckup().md,'诊断报告已复制到剪贴板');};
+  $('download-report').onclick=function(){downloadMarkdown('AlphaLens-组合穿透报告-'+new Date().toISOString().slice(0,10)+'.md',currentCheckup().md);toast('诊断报告已下载');};
   $('share-link-btn').onclick=function(){
     if(!AZ.serializePortfolioState)return;
     var tok=AZ.serializePortfolioState({positions:S.positions,window:S.window,theme:S.theme});
-    var url=window.location.href.split('#')[0]+'#p='+tok;
     try{window.history.replaceState(null,'','#p='+tok);}catch(_){}
-    if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(url).then(function(){toast('分享链接已复制，打开即可还原当前组合');},function(){fallbackCopy(url);});
-    }else fallbackCopy(url);
+    copyText(window.location.href.split('#')[0]+'#p='+tok,'分享链接已复制，打开即可还原当前组合');
   };
   $('export-json-btn').onclick=function(){
-    var payload=JSON.stringify({version:'5.0',exportedAt:new Date().toISOString(),window:S.window,positions:S.positions},null,2);
-    var blob=new Blob([payload],{type:'application/json;charset=utf-8'});
-    var url=URL.createObjectURL(blob);
+    var url=URL.createObjectURL(new Blob([JSON.stringify({version:'5.0',exportedAt:new Date().toISOString(),window:S.window,positions:S.positions},null,2)],{type:'application/json;charset=utf-8'}));
     triggerDownloadHref(url,'AlphaLens-组合快照-'+new Date().toISOString().slice(0,10)+'.json');
     setTimeout(function(){URL.revokeObjectURL(url);},1000);
     toast('组合 JSON 快照已导出');
   };
   $('import-json-btn').onclick=function(){$('import-json-file').click();};
   $('import-json-file').onchange=function(){
-    var file=this.files&&this.files[0];
-    if(!file)return;
+    var file=this.files&&this.files[0];if(!file)return;
     var reader=new FileReader();
     reader.onload=function(){
       try{
@@ -2224,32 +2056,25 @@ function boot(){
         var arr=(obj&&Array.isArray(obj.positions))?obj.positions:(Array.isArray(obj)?obj:[]);
         var valid=arr.filter(function(x){return x&&assets[x.code]&&Number(x.amount)>0;}).map(function(x){return {code:x.code,amount:Number(x.amount)};});
         if(!valid.length){toast('JSON 中未找到有效标的持仓');return;}
-        captureUndo();
-        S.positions=valid;S.preset=null;S.flowFocus=null;
-        S.activeDrill=valid[0].code;
+        captureUndo();S.positions=valid;S.preset=null;S.flowFocus=null;S.activeDrill=valid[0].code;
         if(obj.window==='250'||obj.window==='all'){S.window=obj.window;syncWindowButtons();}
         syncPresetHighlight();saveUserState();renderPositions();renderPen();
         toast('已导入 '+valid.length+' 只持仓',{label:'撤销',onClick:restoreUndo});
       }catch(_){toast('JSON 格式无效，导入失败');}
     };
-    reader.readAsText(file);
-    this.value='';
+    reader.readAsText(file);this.value='';
   };
   $('print-report').onclick=function(){window.print();};
 
-  // Reset button
   $('reset-btn').onclick=function(){
-    captureUndo();
-    clearUserState();
+    captureUndo();clearUserState();
     S.principal=100000;S.benchmark=2.0;S.period='gt_1y';S.theme='light';S.motion='on';S.window='250';
     S.stageModePinned=false;S.stageMode=(window.innerWidth<=720)?'2d':'3d';
     S.flowFocus=null;S.activeDrill=null;S.divCategory='ALL';
     $('principal').value=S.principal;$('benchmark').value=S.benchmark;$('bench-val').textContent='2.0%';
-    Array.prototype.forEach.call($('period-seg').children,function(b){b.className=b.getAttribute('data-period')==='gt_1y'?'on':'';});
-    Array.prototype.forEach.call($('stage-mode-seg').children,function(b){b.className=b.getAttribute('data-smode')===S.stageMode?'on':'';});
-    syncWindowButtons();
-    document.documentElement.setAttribute('data-theme','light');
-    applyMotionPref('on');
+    each($('period-seg').children,function(b){b.className=b.getAttribute('data-period')==='gt_1y'?'on':'';});
+    each($('stage-mode-seg').children,function(b){b.className=b.getAttribute('data-smode')===S.stageMode?'on':'';});
+    syncWindowButtons();document.documentElement.setAttribute('data-theme','light');applyMotionPref('on');
     applyPreset((DATA.presets&&DATA.presets[0]&&DATA.presets[0].id)||null,true);
     requestAnimationFrame(syncAllSlidingMasks);
     toast('已恢复默认组合',{label:'撤销',onClick:restoreUndo});
